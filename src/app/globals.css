@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary: #5b2eff;
+  --color-primary-dark: #3d1a8c;
+  --color-gold: #ffc83d;
+  --color-pink: #ff4fa3;
+  --color-night: #14101f;
+  --color-snow: #faf7ff;
+
+  /* Semantic colors switch with the theme (see :root / .dark below). */
+  --color-bg: var(--kp-bg);
+  --color-fg: var(--kp-fg);
+  --color-surface: var(--kp-surface);
+  --color-surface-2: var(--kp-surface-2);
+  --color-line: var(--kp-line);
+  --color-muted: var(--kp-muted);
+  --color-accent-text: var(--kp-accent-text);
+
+  --animate-float-up: float-up 4.5s ease-out forwards;
+  --animate-pop: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-trophy: trophy 1.6s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  --animate-fade-in: fade-in 0.4s ease-out both;
+}
+
+:root {
+  --kp-bg: #faf7ff;
+  --kp-fg: #14101f;
+  --kp-surface: #ffffff;
+  --kp-surface-2: #efe9ff;
+  --kp-line: #ddd3fb;
+  --kp-muted: #6b6185;
+  --kp-accent-text: #3d1a8c;
+  color-scheme: light;
+}
+
+.dark {
+  --kp-bg: #14101f;
+  --kp-fg: #faf7ff;
+  --kp-surface: #1e1830;
+  --kp-surface-2: #2a2242;
+  --kp-line: #3a3058;
+  --kp-muted: #a99fc6;
+  --kp-accent-text: #c9b8ff;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--kp-bg);
+  color: var(--kp-fg);
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes float-up {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  10% { transform: translateY(-10px) scale(1.1); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(-60vh) scale(1); opacity: 0; }
+}
+
+@keyframes pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes trophy {
+  0% { transform: translateY(40vh) scale(0.2) rotate(-20deg); opacity: 0; }
+  60% { transform: translateY(-20px) scale(1.2) rotate(8deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotate(0); opacity: 1; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
