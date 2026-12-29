@@ -6,6 +6,7 @@ import { INTRO_MS, SCORE_SCREEN_MS } from "@/lib/constants";
 import { joinNames, singersOf } from "@/lib/names";
 import { normalizeRanking, type RankingRow } from "@/lib/ranking";
 import { formatScore, pickPhrase, scoreOf } from "@/lib/score";
+import { playerErrorMessage } from "@/lib/playability";
 import { errorMessage } from "@/lib/supabase/browser";
 import { displayName, type Room } from "@/lib/types";
 import { useRoomData } from "@/hooks/useRoomData";
@@ -15,9 +16,12 @@ import { Button, ConfirmModal } from "@/components/ui";
 import { QrCode } from "./QrCode";
 import { YouTubePlayer, type PlayerHandle } from "./YouTubePlayer";
 
+const FAILED_CARD_MS = 5000;
+
 type Phase = "live" | "score" | "ranking" | "trophy" | "final";
 type Confirm = "reset" | "skip" | "end" | null;
 type ScoreCard = { itemId: string; title: string; singers: string; seed: number; voteSum: number; voteCount: number };
+type FailedCard = { title: string; requester: string; reason: string; signIn: boolean };
 type FloatingReaction = { id: string; emoji: string; label: string; x: number };
 
 type Props = {
@@ -36,6 +40,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
   const [introFor, setIntroFor] = useState<string | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
+  const [failed, setFailed] = useState<FailedCard | null>(null);
 
   const player = useRef<PlayerHandle>(null);
   const busy = useRef(false);
@@ -170,18 +175,30 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
     }, SCORE_SCREEN_MS);
   }
 
-  async function handleError() {
+  // A video that won't play is never dropped silently: the TV shows why for a
+  // few seconds, the requester's phone gets a notice (realtime), then the
+  // next song starts.
+  async function handleError(code: number) {
     const item = playing;
     if (!item || busy.current) return;
     busy.current = true;
+    player.current?.stop();
+    loadedItem.current = null;
+    const requester = data.participants.find((p) => p.id === item.requested_by);
+    setFailed({
+      title: item.song?.title ?? "Vídeo",
+      requester: requester ? displayName(requester) : "",
+      reason: playerErrorMessage(code),
+      signIn: code === 150 || code === 101,
+    });
     try {
       await rpc("end_item", { p_queue_item_id: item.id, p_outcome: "failed" });
-      showBanner(`Não deu para tocar "${item.song?.title ?? "o vídeo"}". Pulando para a próxima…`);
     } catch {
       /* banner shown */
-    } finally {
-      busy.current = false;
     }
+    await new Promise((r) => setTimeout(r, FAILED_CARD_MS));
+    setFailed(null);
+    busy.current = false;
     await startNext();
   }
 
@@ -315,6 +332,23 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
             </div>
           )}
         </div>
+
+        {failed && (
+          <div className="absolute inset-x-0 top-[20%] z-10 mx-auto w-[min(90%,48rem)] rounded-3xl border-2 border-pink bg-night/95 p-8 text-center text-snow shadow-2xl animate-pop" role="alert">
+            <div className="text-5xl">⚠️</div>
+            <p className="mt-3 text-3xl font-black">Não deu para tocar essa</p>
+            <p className="mx-auto mt-2 line-clamp-2 text-xl text-snow/80">{failed.title}</p>
+            <p className="mt-3 text-lg text-gold">Motivo: {failed.reason}.</p>
+            <p className="mt-1 text-lg text-snow/70">
+              {failed.requester ? `Avisamos ${failed.requester} no celular. ` : ""}Indo para a próxima…
+            </p>
+            {failed.signIn && (
+              <p className="mt-4 text-sm text-snow/60">
+                Dica: deixe este navegador logado no YouTube e permita cookies de youtube.com (cookies de terceiros).
+              </p>
+            )}
+          </div>
+        )}
 
         <footer className="flex flex-wrap items-center gap-3">
           <Button variant="ghost" onClick={() => setConfirm("reset")}>🗑️ Resetar fila</Button>

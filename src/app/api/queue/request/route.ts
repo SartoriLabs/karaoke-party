@@ -36,7 +36,8 @@ export async function POST(req: Request) {
   }
   if (!song) return jsonError("Vídeo não encontrado no YouTube.", 404);
   if (!song.embeddable) {
-    return jsonError("Esse vídeo não pode ser tocado aqui. Escolha outro.", 422);
+    const why = "reason" in song && song.reason ? ` (${song.reason.toLowerCase()})` : "";
+    return jsonError(`Esse vídeo não pode tocar na TV${why}. Escolha outro.`, 422);
   }
 
   const { data, error } = await caller.db.rpc("request_song", {

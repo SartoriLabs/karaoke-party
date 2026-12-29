@@ -8,19 +8,26 @@ import type { Song } from "./types";
  * 1 unit) and saving it when it isn't in the library yet. Non-embeddable videos
  * are never saved. Returns null when the video doesn't exist.
  */
-export async function ensureSong(videoId: string): Promise<(Song & { embeddable: boolean }) | null> {
+const RECHECK_MS = 7 * 86400_000;
+
+export async function ensureSong(
+  videoId: string,
+): Promise<(Song & { embeddable: boolean; reason?: string | null }) | null> {
   const db = serviceClient();
   const { data: existing } = await db
     .from("songs")
-    .select("video_id, title, thumbnail_url, channel_title, embeddable")
+    .select("video_id, title, thumbnail_url, channel_title, embeddable, updated_at")
     .eq("video_id", videoId)
     .maybeSingle();
-  if (existing?.embeddable) return existing;
+  // Trust a recent library check; re-check older rows (videos can become
+  // age-restricted, private or blocked later).
+  const fresh = existing && Date.now() - new Date(existing.updated_at).getTime() < RECHECK_MS;
+  if (existing?.embeddable && fresh) return existing;
 
   const [video] = await getVideos([videoId]);
   if (!video) return null;
   if (video.embeddable) await saveSongs([video]);
-  else if (existing) await db.from("songs").update({ embeddable: false, updated_at: new Date().toISOString() }).eq("video_id", videoId);
+  else if (existing?.embeddable) await db.from("songs").update({ embeddable: false, updated_at: new Date().toISOString() }).eq("video_id", videoId);
   return video;
 }
 
