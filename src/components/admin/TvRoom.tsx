@@ -41,6 +41,10 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
   const busy = useRef(false);
   const loadedItem = useRef<string | null>(null);
   const participantsRef = useRef<Map<string, string>>(new Map());
+  const phaseRef = useRef<Phase>("live");
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const data = useRoomData(client, room.id, {
     onReaction: (r) => {
@@ -118,7 +122,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
     setIntroFor(playingId);
     const t = setTimeout(() => {
       setIntroFor((cur) => (cur === playingId ? null : cur));
-      if (loadedItem.current === playingId) player.current?.play();
+      if (loadedItem.current === playingId && phaseRef.current === "live") player.current?.play();
     }, INTRO_MS);
     return () => clearTimeout(t);
   }, [started, playingId, playingVideo]);
@@ -147,7 +151,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
       setScoreCard({
         itemId: item.id,
         title: item.song?.title ?? "",
-        singers: joinNames(singers.map((s) => s.name)),
+        singers: joinNames(singers.map(displayName)),
         seed: Math.random(),
         voteSum: ended.vote_sum,
         voteCount: ended.vote_count,
@@ -325,7 +329,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
 
         {/* Overlays (cover the left column; the QR code stays visible) */}
         {!started && (
-          <div className="absolute inset-0 z-20 grid place-items-center rounded-3xl bg-bg/95 text-center">
+          <div className="absolute inset-0 z-20 grid place-items-center bg-bg/95 text-center">
             <div className="flex flex-col items-center gap-6">
               <h1 className="text-5xl font-black">{room.title}</h1>
               <p className="max-w-xl text-xl text-muted">
@@ -339,7 +343,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
         )}
 
         {phase === "score" && card && (
-          <div className="absolute inset-0 z-20 grid place-items-center rounded-3xl bg-gradient-to-br from-primary-dark to-night p-10 text-center text-snow animate-fade-in">
+          <div className="absolute inset-0 z-20 grid place-items-center bg-gradient-to-br from-primary-dark to-night p-10 text-center text-snow animate-fade-in">
             <div className="flex max-w-full flex-col items-center">
               <p className="line-clamp-2 max-w-4xl text-2xl text-snow/80">{card.title}</p>
               <p className="mt-2 text-3xl font-bold">{card.singers}</p>
@@ -357,7 +361,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
         )}
 
         {phase === "ranking" && (
-          <div className="absolute inset-0 z-20 flex flex-col gap-4 overflow-hidden rounded-3xl bg-bg p-8 animate-fade-in">
+          <div className="absolute inset-0 z-20 flex flex-col gap-4 overflow-hidden bg-bg p-8 animate-fade-in">
             <div className="flex items-center justify-between">
               <h2 className="text-4xl font-black">🏆 Ranking</h2>
               <Button onClick={backFromRanking} className="px-8 text-xl">Voltar</Button>
@@ -369,7 +373,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
         )}
 
         {phase === "trophy" && (
-          <div className="absolute inset-0 z-20 grid place-items-center rounded-3xl bg-gradient-to-b from-primary-dark to-night text-center text-snow">
+          <div className="absolute inset-0 z-20 grid place-items-center bg-gradient-to-b from-primary-dark to-night text-center text-snow">
             <div className="flex flex-col items-center">
               <div className="text-[clamp(6rem,16vw,14rem)] leading-none animate-trophy">🏆</div>
               {winner ? (
@@ -386,7 +390,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
         )}
 
         {phase === "final" && (
-          <div className="absolute inset-0 z-20 flex flex-col gap-4 overflow-hidden rounded-3xl bg-bg p-8 animate-fade-in">
+          <div className="absolute inset-0 z-20 flex flex-col gap-4 overflow-hidden bg-bg p-8 animate-fade-in">
             <h2 className="text-4xl font-black">🏆 Ranking final</h2>
             <div className="min-h-0 flex-1 overflow-y-auto pr-2">
               <RankingTable rows={ranking} size="lg" />
