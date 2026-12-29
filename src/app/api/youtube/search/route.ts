@@ -1,8 +1,9 @@
 import { getCaller, jsonError, serviceClient } from "@/lib/supabase/server";
-import { normalizeQuery, searchKaraoke } from "@/lib/youtube";
+import { getVideos, normalizeQuery, searchKaraoke } from "@/lib/youtube";
 import type { SearchResult } from "@/lib/types";
 
 const CACHE_DAYS = 14;
+const CACHE_VERSION = "v2:"; // bump when result filtering changes
 const SEARCHES_PER_HOUR = 20;
 
 export async function GET(req: Request) {
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
   const { data: cached } = await db
     .from("youtube_search_cache")
     .select("results")
-    .eq("query", query)
+    .eq("query", CACHE_VERSION + query)
     .gte("created_at", since)
     .maybeSingle();
   if (cached) return Response.json({ results: cached.results as SearchResult[], cached: true });
@@ -39,14 +40,20 @@ export async function GET(req: Request) {
 
   let results: SearchResult[];
   try {
-    results = await searchKaraoke(query, 5);
+    // Ask for a few extra, then drop what can't play on the TV (age-restricted,
+    // region-blocked, live...). videos.list costs 1 unit.
+    const found = await searchKaraoke(query, 8);
+    const ok = new Set(
+      (await getVideos(found.map((r) => r.video_id))).filter((v) => v.embeddable).map((v) => v.video_id),
+    );
+    results = found.filter((r) => ok.has(r.video_id)).slice(0, 5);
   } catch {
     return jsonError("A busca no YouTube não está disponível agora. Tente colar o link do vídeo.", 502);
   }
 
   await Promise.all([
     db.from("youtube_search_events").insert({ user_id: caller.user.id }),
-    db.from("youtube_search_cache").upsert({ query, results, created_at: new Date().toISOString() }),
+    db.from("youtube_search_cache").upsert({ query: CACHE_VERSION + query, results, created_at: new Date().toISOString() }),
   ]);
   return Response.json({ results, cached: false });
 }

@@ -17,6 +17,7 @@ type YTNamespace = {
     opts: {
       width?: string;
       height?: string;
+      host?: string;
       playerVars?: Record<string, number | string>;
       events?: {
         onReady?: () => void;
@@ -81,7 +82,19 @@ export const YouTubePlayer = forwardRef<PlayerHandle, Props>(function YouTubePla
       player.current = new YT.Player(el, {
         width: "100%",
         height: "100%",
-        playerVars: { autoplay: 0, controls: 1, rel: 0, modestbranding: 1, playsinline: 1, fs: 0 },
+        // Regular youtube.com (not youtube-nocookie.com) so a viewer signed in
+        // to YouTube in this browser is recognized by the embed.
+        host: "https://www.youtube.com",
+        playerVars: {
+          autoplay: 0,
+          controls: 1,
+          rel: 0,
+          playsinline: 1,
+          fs: 0,
+          enablejsapi: 1,
+          origin: window.location.origin,
+          widget_referrer: window.location.href,
+        },
         events: {
           onReady: () => {
             ready.current = true;

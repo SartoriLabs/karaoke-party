@@ -1,5 +1,6 @@
 import "server-only";
 import type { SearchResult } from "./types";
+import { unplayableReason, type VideoItem } from "./playability";
 
 // One API key, server-side only. Never rotate across keys (YouTube ToS).
 const API = "https://www.googleapis.com/youtube/v3";
@@ -51,14 +52,19 @@ export async function searchKaraoke(query: string, max = 5): Promise<SearchResul
     }));
 }
 
-export type VideoInfo = SearchResult & { embeddable: boolean };
+export type VideoInfo = SearchResult & { embeddable: boolean; reason: string | null };
 
-/** videos.list (1 unit per call, up to 50 ids). Missing ids are not returned. */
+/**
+ * videos.list (1 unit per call, up to 50 ids). Missing ids are not returned.
+ * `embeddable` is true only when the video can really play in the TV player
+ * (see unplayableReason).
+ */
 export async function getVideos(ids: string[]): Promise<VideoInfo[]> {
+  const region = process.env.YOUTUBE_REGION ?? "BR";
   const out: VideoInfo[] = [];
   for (let i = 0; i < ids.length; i += 50) {
     const params = new URLSearchParams({
-      part: "snippet,status",
+      part: "snippet,status,contentDetails",
       id: ids.slice(i, i + 50).join(","),
       maxResults: "50",
       key: key(),
@@ -66,21 +72,18 @@ export async function getVideos(ids: string[]): Promise<VideoInfo[]> {
     const res = await fetch(`${API}/videos?${params}`, { cache: "no-store" });
     if (!res.ok) throw new YouTubeError(`videos ${res.status}`);
     const json = await res.json();
-    type Item = {
-      id: string;
-      snippet?: { title?: string; channelTitle?: string; thumbnails?: Thumbs };
-      status?: { embeddable?: boolean; privacyStatus?: string; uploadStatus?: string };
+    type Item = VideoItem & {
+      snippet?: { title?: string; channelTitle?: string; thumbnails?: Thumbs; liveBroadcastContent?: string };
     };
     for (const v of (json.items ?? []) as Item[]) {
+      const reason = unplayableReason(v, region);
       out.push({
         video_id: v.id,
         title: v.snippet?.title ?? v.id,
         channel_title: v.snippet?.channelTitle ?? null,
         thumbnail_url: thumb(v.snippet?.thumbnails),
-        embeddable:
-          v.status?.embeddable === true &&
-          v.status?.privacyStatus !== "private" &&
-          (v.status?.uploadStatus ?? "processed") === "processed",
+        embeddable: reason === null,
+        reason,
       });
     }
   }

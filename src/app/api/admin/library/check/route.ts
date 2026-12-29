@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       title: v.title,
       thumbnail_url: v.thumbnail_url,
       embeddable: v.embeddable,
-      reason: v.embeddable ? null : "Não pode ser incorporado",
+      reason: v.reason,
     };
   });
   return Response.json({ rows });
