@@ -1,0 +1,44 @@
+import { getCaller, jsonError } from "@/lib/supabase/server";
+import { ensureSong } from "@/lib/library";
+import { parseYouTubeId } from "@/lib/youtube-url";
+
+export async function POST(req: Request) {
+  const caller = await getCaller(req);
+  if (!caller) return jsonError("Sessão inválida. Recarregue a página.", 401);
+
+  const body = await req.json().catch(() => null);
+  const roomId = String(body?.room_id ?? "");
+  const raw = String(body?.video ?? "");
+  const videoId = /^[A-Za-z0-9_-]{11}$/.test(raw) ? raw : parseYouTubeId(raw);
+  const coSingers: string[] = Array.isArray(body?.co_singer_ids) ? body.co_singer_ids.map(String) : [];
+  if (!roomId) return jsonError("Sala inválida.", 400);
+  if (!videoId) return jsonError("Link do YouTube inválido.", 400);
+
+  // Must be a guest of this room before we spend YouTube quota.
+  const { data: me } = await caller.db
+    .from("participants")
+    .select("id")
+    .eq("room_id", roomId)
+    .eq("user_id", caller.user.id)
+    .maybeSingle();
+  if (!me) return jsonError("Entre na festa antes de pedir músicas.", 403);
+
+  let song;
+  try {
+    song = await ensureSong(videoId);
+  } catch {
+    return jsonError("Não foi possível consultar o YouTube agora. Tente de novo.", 502);
+  }
+  if (!song) return jsonError("Vídeo não encontrado no YouTube.", 404);
+  if (!song.embeddable) {
+    return jsonError("Esse vídeo não pode ser tocado aqui. Escolha outro.", 422);
+  }
+
+  const { data, error } = await caller.db.rpc("request_song", {
+    p_room_id: roomId,
+    p_video_id: videoId,
+    p_co_singer_ids: coSingers,
+  });
+  if (error) return jsonError(error.message, 400);
+  return Response.json({ queue_item_id: data, song });
+}
