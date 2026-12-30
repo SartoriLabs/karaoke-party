@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playerErrorMessage, unplayableReason, type VideoItem } from "../playability";
+import { playerErrorMessage, playerErrorTip, unplayableReason, type VideoItem } from "../playability";
 
 const ok: VideoItem = {
   id: "kcCh1yBChUQ",
@@ -37,5 +37,19 @@ describe("playerErrorMessage", () => {
     expect(playerErrorMessage(101)).toMatch(/login/);
     expect(playerErrorMessage(100)).toMatch(/removido/);
     expect(playerErrorMessage(999)).toMatch(/não conseguiu/);
+  });
+});
+
+describe("playerErrorTip", () => {
+  it("tells how to unblock YouTube cookies on sign-in / bot-check errors", () => {
+    for (const code of [101, 150]) {
+      const tip = playerErrorTip(code);
+      expect(tip).toMatch(/Brave/);
+      expect(tip).toMatch(/Shields/);
+      expect(tip).toMatch(/cookies de terceiros para youtube\.com/);
+    }
+  });
+  it("shows no tip for other errors", () => {
+    for (const code of [2, 5, 100, 152, 153, 999]) expect(playerErrorTip(code)).toBeNull();
   });
 });
