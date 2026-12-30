@@ -6,7 +6,7 @@ import { INTRO_MS, SCORE_SCREEN_MS } from "@/lib/constants";
 import { joinNames, singersOf } from "@/lib/names";
 import { normalizeRanking, type RankingRow } from "@/lib/ranking";
 import { formatScore, pickPhrase, scoreOf } from "@/lib/score";
-import { playerErrorMessage } from "@/lib/playability";
+import { playerErrorMessage, playerErrorTip } from "@/lib/playability";
 import { errorMessage } from "@/lib/supabase/browser";
 import { displayName, type Room } from "@/lib/types";
 import { useRoomData } from "@/hooks/useRoomData";
@@ -21,7 +21,7 @@ const FAILED_CARD_MS = 5000;
 type Phase = "live" | "score" | "ranking" | "trophy" | "final";
 type Confirm = "reset" | "skip" | "end" | null;
 type ScoreCard = { itemId: string; title: string; singers: string; seed: number; voteSum: number; voteCount: number };
-type FailedCard = { title: string; requester: string; reason: string; signIn: boolean };
+type FailedCard = { title: string; requester: string; reason: string; tip: string | null };
 type FloatingReaction = { id: string; emoji: string; label: string; x: number };
 
 type Props = {
@@ -189,7 +189,7 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
       title: item.song?.title ?? "Vídeo",
       requester: requester ? displayName(requester) : "",
       reason: playerErrorMessage(code),
-      signIn: code === 150 || code === 101,
+      tip: playerErrorTip(code),
     });
     try {
       await rpc("end_item", { p_queue_item_id: item.id, p_outcome: "failed" });
@@ -342,10 +342,8 @@ export function TvRoom({ client, room, onNewRoom, onExit }: Props) {
             <p className="mt-1 text-lg text-snow/70">
               {failed.requester ? `Avisamos ${failed.requester} no celular. ` : ""}Indo para a próxima…
             </p>
-            {failed.signIn && (
-              <p className="mt-4 text-sm text-snow/60">
-                Dica: deixe este navegador logado no YouTube e permita cookies de youtube.com (cookies de terceiros).
-              </p>
+            {failed.tip && (
+              <p className="mt-5 rounded-2xl bg-snow/10 px-5 py-3 text-xl font-semibold leading-snug text-snow">{failed.tip}</p>
             )}
           </div>
         )}

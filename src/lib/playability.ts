@@ -46,3 +46,14 @@ export function playerErrorMessage(code: number): string {
       return "o YouTube não conseguiu tocar o vídeo";
   }
 }
+
+/**
+ * Tip shown on the TV failure card for errors 101/150. The video passed the
+ * embeddable check, so this usually means YouTube asked the browser to sign
+ * in / prove it's not a bot, which happens when the browser blocks
+ * youtube.com's third-party cookies (Brave Shields, strict tracking modes).
+ */
+export function playerErrorTip(code: number): string | null {
+  if (code !== 101 && code !== 150) return null;
+  return "Dica: no Brave, desligue o Shields (ícone do leão) para este site. Em outros navegadores, libere cookies de terceiros para youtube.com.";
+}
